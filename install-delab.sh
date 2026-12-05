@@ -70,11 +70,19 @@ elif command -v yum >/dev/null; then PM=yum
 else die "unsupported OS ($PRETTY_NAME): need apt, dnf or yum"; fi
 echo "  $PRETTY_NAME ($PM)"
 if [ "$PM" = apt ]; then
-  export DEBIAN_FRONTEND=noninteractive
-  apt-get update -qq
-  apt-get install -y -qq curl ca-certificates unzip jq python3 python3-scapy iproute2 cpu-checker >/dev/null
+  export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a NEEDRESTART_SUSPEND=1
+  APT=(apt-get -y -o DPkg::Lock::Timeout=900 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold)
+  # Ubuntu runs unattended-upgrades after boot and holds the apt lock - say so instead of looking frozen
+  if pgrep -x unattended-upgr >/dev/null || pgrep -f '/usr/bin/unattended-upgrade' >/dev/null || fuser /var/lib/dpkg/lock-frontend >/dev/null 2>&1; then
+    warn "another apt/unattended-upgrades run holds the package lock - waiting for it (up to 15 min, do not interrupt)"
+  fi
+  echo "  apt-get update ..."
+  "${APT[@]}" update 2>&1 | tail -3 | sed 's/^/    /'
+  echo "  apt-get install curl jq python3 python3-scapy cpu-checker ..."
+  "${APT[@]}" install curl ca-certificates unzip jq python3 python3-scapy iproute2 cpu-checker psmisc 2>&1 | grep -E '^(Setting up|E:)' | sed 's/^/    /' || true
+  for b in curl jq python3; do command -v "$b" >/dev/null || die "$b did not install - see $LOG"; done
 else
-  $PM install -y -q curl ca-certificates unzip jq python3 iproute >/dev/null
+  $PM install -y curl ca-certificates unzip jq python3 iproute 2>&1 | tail -3 | sed 's/^/    /'
   python3 -m pip install -q scapy 2>/dev/null || warn "scapy not installed - the shipped pcaps will be used"
 fi
 ok "base packages"
@@ -82,12 +90,14 @@ ok "base packages"
 # ---------------------------------------------------------------- 2. Docker
 step "2/8  Docker Engine + Compose"
 if ! command -v docker >/dev/null; then
-  curl -fsSL https://get.docker.com | sh >/dev/null
+  echo "  installing Docker from get.docker.com (2-5 min) ..."
+  curl -fsSL https://get.docker.com | sh 2>&1 | grep -E '^(\+ |# )' | tail -15 | sed 's/^/    /'
+  command -v docker >/dev/null || die "Docker install failed - see $LOG"
   ok "docker installed"
 else ok "docker present ($(docker --version | cut -d, -f1))"; fi
 systemctl enable --now docker >/dev/null 2>&1 || true
 if ! docker compose version >/dev/null 2>&1; then
-  if [ "$PM" = apt ]; then apt-get install -y -qq docker-compose-plugin >/dev/null
+  if [ "$PM" = apt ]; then "${APT[@]}" install docker-compose-plugin 2>&1 | tail -2 | sed 's/^/    /' 
   else $PM install -y -q docker-compose-plugin >/dev/null; fi
 fi
 docker compose version >/dev/null 2>&1 || die "docker compose plugin missing"
