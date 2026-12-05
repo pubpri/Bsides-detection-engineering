@@ -75,6 +75,19 @@ stop)   dc stop ;;
 status) dc ps ;;
 logs)   dc logs --tail "${2:-50}" ${1:+"$1"} ;;
 
+update-vm) # push the latest guide files + fixes into the running Windows VM (no reinstall)
+  U="$ROOT/windows/shared/update"; rm -rf "$U"; mkdir -p "$U/osquery" "$U/yara" "$U/samples"
+  cp -r "$ROOT/windows/oem/guide" "$U/guide"
+  cp "$ROOT/windows/oem/osquery/bsideslab.conf" "$U/osquery/"
+  cp "$ROOT/windows/oem/verify_vm.ps1" "$U/"
+  cp "$ROOT"/yara/rules/*.yar "$U/yara/"
+  cp -r "$ROOT/windows/oem/samples/goodware" "$U/samples/"
+  echo "Staged in windows/shared/update. In the Windows VM (PowerShell as Administrator) paste:"
+  echo
+  echo '  robocopy Z:\update C:\ProgramData\bsideslab /E /NFL /NDL /NJH; Remove-Item C:\ProgramData\bsideslab\guide\osquery\*.sql -EA SilentlyContinue; Copy-Item C:\ProgramData\bsideslab\osquery\bsideslab.conf "C:\Program Files\osquery\osquery.conf" -Force; Restart-Service osqueryd'
+  echo
+  ;;
+
 golden)
   [ "$WITH_WINDOWS" = 1 ] || { echo "Windows not enabled"; exit 1; }
   echo "[golden] stopping Windows and snapshotting the staged disk"
@@ -113,6 +126,7 @@ delab - BsidesLab Detection Engineering lab
   ./delab replay X   replay a pcap through Suricata (clickfix|sidecopy|artex|baseline|all)
   ./delab artex      fire the live ARTEX web replay at IIS on the VM
   ./delab live       start the optional live-capture sensor
+  ./delab update-vm  copy the latest guide files/fixes into the running Windows VM
   ./delab golden     snapshot the staged Windows disk
   ./delab reset      restore Windows from the snapshot (~1 min)
   ./delab selftest   YARA + Suricata + osquery checks, plus the in-VM check command

@@ -22,7 +22,7 @@ Write-Host "== osquery detections =="
 Check "cf_runmru"              { (OsqRows "SELECT path FROM registry WHERE path LIKE 'HKEY_USERS\%\Software\Microsoft\Windows\CurrentVersion\Explorer\RunMRU\%' AND data LIKE '%powershell%'") -ge 1 }
 Check "cf_hidden_powershell"   { (OsqRows "SELECT p.pid FROM processes p JOIN processes pp ON p.parent=pp.pid WHERE p.name='powershell.exe' AND pp.name='explorer.exe' AND p.cmdline LIKE '%syncsvc.bin%'") -ge 1 }
 Check "cf_powershell_socket"   { (OsqRows "SELECT s.pid FROM process_open_sockets s JOIN processes p ON s.pid=p.pid WHERE p.name='powershell.exe' AND s.remote_port IN (80,443)") -ge 1 }
-Check "sc_run_key"             { (OsqRows "SELECT name FROM registry WHERE path LIKE 'HKEY_USERS\%\SOFTWARE\Microsoft\Windows\CurrentVersion\Run\%' AND data LIKE '%mshta%'") -ge 1 }
+Check "sc_run_key"             { (OsqRows "SELECT name FROM registry WHERE path LIKE 'HKEY_USERS\%\Software\Microsoft\Windows\CurrentVersion\Run\%' AND data LIKE '%mshta%'") -ge 1 }
 Check "sc_double_ext_lnk"      { (OsqRows "SELECT path FROM file WHERE path LIKE 'C:\Users\%\Downloads\%.pdf.lnk'") -ge 1 }
 Check "sc_xlam_addin"          { (OsqRows "SELECT path FROM file WHERE path LIKE 'C:\Users\%\AppData\Roaming\Microsoft\Excel\XLSTART\%.xlam'") -ge 1 }
 Check "ax_webshell_file"       { (OsqRows "SELECT path FROM file WHERE path LIKE 'C:\inetpub\wwwroot\%.php'") -ge 1 }
