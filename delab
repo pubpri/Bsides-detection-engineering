@@ -27,6 +27,7 @@ dc(){
 OSQ_URL="https://github.com/osquery/osquery/releases/download/5.23.1/osquery-5.23.1.msi"
 YARA_URL="https://github.com/VirusTotal/yara/releases/download/v4.5.5/yara-4.5.5-2368-win64.zip"
 SYSMON_URL="https://download.sysinternals.com/files/Sysmon.zip"
+VCREDIST_URL="https://aka.ms/vs/17/release/vc_redist.x64.exe"   # yara64.exe needs VCRUNTIME140.dll
 
 host_ips(){ hostname -I 2>/dev/null | tr ' ' '\n' | grep -E '^[0-9]+\.' | grep -v '^172\.\(1[7-9]\|2[0-9]\|3[01]\)\.' ; }
 
@@ -39,6 +40,7 @@ fetch)
   dl "$OSQ_URL"    "$OEM/osquery-5.23.1.msi"
   dl "$YARA_URL"   "$OEM/yara-4.5.5-2368-win64.zip"
   dl "$SYSMON_URL" "$OEM/Sysmon.zip"
+  dl "$VCREDIST_URL" "$OEM/vc_redist.x64.exe"
   ;;
 
 build)
@@ -82,9 +84,11 @@ update-vm) # push the latest guide files + fixes into the running Windows VM (no
   cp "$ROOT/windows/oem/verify_vm.ps1" "$U/"
   cp "$ROOT"/yara/rules/*.yar "$U/yara/"
   cp -r "$ROOT/windows/oem/samples/goodware" "$U/samples/"
+  [ -s "$OEM/vc_redist.x64.exe" ] || curl -fL --retry 3 -o "$OEM/vc_redist.x64.exe" "$VCREDIST_URL"
+  cp "$OEM/vc_redist.x64.exe" "$U/"
   echo "Staged in windows/shared/update (\\\\host.lan\\Data\\update in Windows). In the Windows VM (PowerShell as Administrator) paste:"
   echo
-  echo '  robocopy \\host.lan\Data\update C:\ProgramData\bsideslab /E /NFL /NDL /NJH; Remove-Item C:\ProgramData\bsideslab\guide\osquery\*.sql -EA SilentlyContinue; Copy-Item C:\ProgramData\bsideslab\osquery\bsideslab.conf "C:\Program Files\osquery\osquery.conf" -Force; Restart-Service osqueryd'
+  echo '  robocopy \\host.lan\Data\update C:\ProgramData\bsideslab /E /NFL /NDL /NJH; Start-Process C:\ProgramData\bsideslab\vc_redist.x64.exe -ArgumentList "/install","/quiet","/norestart" -Wait; Remove-Item C:\ProgramData\bsideslab\guide\osquery\*.sql -EA SilentlyContinue; Copy-Item C:\ProgramData\bsideslab\osquery\bsideslab.conf "C:\Program Files\osquery\osquery.conf" -Force; Restart-Service osqueryd'
   echo
   ;;
 

@@ -5,7 +5,7 @@
 # =============================================================================
 $ErrorActionPreference = 'SilentlyContinue'
 $osqi = 'C:\Program Files\osquery\osqueryi.exe'
-$yara = (Get-ChildItem 'C:\ProgramData\bsideslab\tools\yara*.exe' | Select -First 1).FullName
+$yara = (Get-ChildItem 'C:\ProgramData\bsideslab\tools' -Recurse -Filter 'yara64.exe' -EA SilentlyContinue | Select -First 1).FullName
 $pass = 0; $fail = 0
 function Check($name, $scriptblock) {
   $ok = & $scriptblock
@@ -33,7 +33,13 @@ Check "ax_probe_account"       { (OsqRows "SELECT username FROM users WHERE user
 Check "ax_masq_socket"         { (OsqRows "SELECT s.pid FROM process_open_sockets s JOIN processes p ON s.pid=p.pid WHERE p.name='svchost.exe' AND p.path NOT LIKE 'C:\Windows\%'") -ge 1 }
 
 Write-Host "== YARA detections =="
-function YaraHit($rulefile,$target){ $o = & $yara -r "$rulefile" "$target" 2>$null; return [bool]$o }
+if (-not $yara) { Write-Host "  !! yara64.exe not found under C:\ProgramData\bsideslab\tools (re-run ./delab fetch, then reinstall or update-vm)" }
+else {
+  $null = & $yara -v 2>&1
+  if ($LASTEXITCODE -ne 0) { Write-Host "  !! yara64.exe cannot start (exit $LASTEXITCODE). Most likely the Visual C++ runtime is missing:"
+                             Write-Host "     Start-Process C:\ProgramData\bsideslab\vc_redist.x64.exe -ArgumentList '/install','/quiet','/norestart' -Wait" }
+}
+function YaraHit($rulefile,$target){ if (-not $yara) { return $false }; $o = & $yara -r "$rulefile" "$target" 2>$null; return [bool]$o }
 Check "yara_webshell"  { YaraHit 'C:\ProgramData\bsideslab\yara\artex.yar'   'C:\inetpub\wwwroot' }
 Check "yara_bloodalch" { YaraHit 'C:\ProgramData\bsideslab\yara\artex.yar'   'C:\ProgramData\Microsoft\DeviceSync' }
 Check "yara_sidecopy"  { YaraHit 'C:\ProgramData\bsideslab\yara\sidecopy.yar' "$env:USERPROFILE\Downloads" }

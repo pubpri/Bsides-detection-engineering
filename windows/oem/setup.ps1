@@ -19,6 +19,10 @@ Log 'installing osquery'
 $msi = Get-ChildItem "$LAB\installers\osquery*.msi" -EA SilentlyContinue | Select -First 1
 if ($msi) { Start-Process msiexec.exe -ArgumentList "/i `"$($msi.FullName)`" /quiet /norestart" -Wait }
 
+Log 'installing Visual C++ runtime (yara64.exe needs VCRUNTIME140.dll)'
+$vc = Get-ChildItem "$LAB\installers\vc_redist.x64.exe" -EA SilentlyContinue | Select -First 1
+if ($vc) { Start-Process $vc.FullName -ArgumentList '/install','/quiet','/norestart' -Wait }
+
 Log 'extracting yara'
 $yz = Get-ChildItem "$LAB\installers\yara*.zip" -EA SilentlyContinue | Select -First 1
 if ($yz) { Expand-Archive $yz.FullName -DestinationPath $TOOLS -Force }
