@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Scan a path (e.g. the files Suricata extracted) with the lab YARA rules.
+TGT="${1:-/var/log/suricata/files}"
+for r in /opt/yara/*.yar; do yara -s -r "$r" "$TGT" 2>/dev/null; done

@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Replay a scenario pcap through Suricata and show the alerts.
+set -e
+PC="${1:?usage: run-replay <clickfix|sidecopy|artex|baseline|all>}"
+L=/var/log/suricata; mkdir -p "$L"
+one() {
+  local name="$1"
+  : > "$L/eve.json"
+  suricata -S /etc/suricata/rules/bsideslab.rules -c /etc/suricata/suricata.yaml \
+           -r "/pcaps/$name.pcap" -l "$L" >/dev/null 2>&1
+  echo "=== $name ==="
+  jq -r 'select(.event_type=="alert")|.alert.signature_id|tostring' "$L/eve.json" \
+    | sort -u | sed 's/^/  SID /'
+}
+if [ "$PC" = all ]; then for s in clickfix sidecopy artex baseline; do one "$s"; done
+else one "$PC"; fi

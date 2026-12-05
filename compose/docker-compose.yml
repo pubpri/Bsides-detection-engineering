@@ -1,0 +1,92 @@
+# BsidesLab - Detection Engineering lab (standalone; separate from bsideslab)
+# Project name is set with -p bsides-delab by the delab CLI.
+#
+#   win-victim   Windows 10 LTSC, pre-staged with all three attacks + tools
+#   lnx-attacker DNS sinkhole + inert web/C2 sink + ARTEX live replay
+#   lnx-sensor   Suricata 7 + YARA, browser terminal on :7681
+#
+# Published ports bind to ${BIND_IP} (default 0.0.0.0 = every interface) so
+# attendees can reach the lab over the network. Values come from compose/.env.
+
+networks:
+  delab:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+
+services:
+  attacker:
+    build: ../attacker
+    container_name: delab-attacker
+    hostname: attacker
+    networks:
+      delab:
+        ipv4_address: 172.30.0.10
+    cap_add: [NET_ADMIN]
+    restart: unless-stopped
+
+  sensor:
+    build: ../sensor
+    container_name: delab-sensor
+    hostname: sensor
+    networks:
+      delab:
+        ipv4_address: 172.30.0.20
+    cap_add: [NET_ADMIN, NET_RAW]
+    environment:
+      TTYD_CRED: "${TTYD_CRED:-analyst:BSidesLab!2026}"
+    volumes:
+      - ../pcaps:/pcaps:ro
+      - ..:/kit:ro                      # rules, samples, selftest
+    ports:
+      - "${BIND_IP:-0.0.0.0}:${SENSOR_PORT:-7681}:7681"   # browser terminal
+    restart: unless-stopped
+
+  # Optional live capture: shares the attacker's network namespace so it sees
+  # every campaign flow that reaches the sink. Start with: ./delab live
+  sensor-live:
+    build: ../sensor
+    container_name: delab-sensor-live
+    profiles: ["live"]
+    network_mode: "service:attacker"
+    cap_add: [NET_ADMIN, NET_RAW]
+    environment:
+      TTYD_CRED: "${TTYD_CRED:-analyst:BSidesLab!2026}"
+      TTYD_PORT: "7682"
+    volumes:
+      - ../pcaps:/pcaps:ro
+      - ..:/kit:ro
+    depends_on: [attacker]
+
+  win-victim:
+    image: dockurr/windows
+    container_name: delab-win
+    hostname: SRV-WEB-01
+    profiles: ["windows"]
+    environment:
+      VERSION: "10l"                 # Windows 10 Enterprise LTSC (lightest)
+      RAM_SIZE: "${WIN_RAM:-4G}"
+      CPU_CORES: "${WIN_CPUS:-2}"
+      DISK_SIZE: "48G"
+      USERNAME: "analyst"
+      PASSWORD: "${WIN_PASSWORD:-BSidesLab!2026}"
+    dns:
+      - 172.30.0.10                  # guest DNS -> sinkhole (campaign domains stay in-lab)
+    devices:
+      - /dev/kvm
+      - /dev/net/tun
+    cap_add: [NET_ADMIN]
+    networks:
+      delab:
+        ipv4_address: 172.30.0.25
+    ports:
+      - "${BIND_IP:-0.0.0.0}:${VIEWER_PORT:-8006}:8006"   # browser desktop
+      - "${BIND_IP:-0.0.0.0}:${RDP_PORT:-3389}:3389/tcp"  # RDP
+      - "${BIND_IP:-0.0.0.0}:${RDP_PORT:-3389}:3389/udp"
+    volumes:
+      - ./win-storage:/storage       # persistent disk (golden copy lives beside it)
+      - ../windows/oem:/oem:ro       # install.bat + installers + staging
+      - ../windows/shared:/shared    # appears in Windows as the "Shared" folder
+    stop_grace_period: 2m
+    restart: unless-stopped

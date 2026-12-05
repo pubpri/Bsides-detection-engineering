@@ -1,0 +1,6 @@
+# TODO: alert on curl pulling a DLL from a bare IP (BLOODALCHEMY staging).
+# Buffers you need: http.user_agent (curl/), http.host (bare IP via pcre), http.uri (.dll)
+alert http $HOME_NET any -> $EXTERNAL_NET any ( \
+   msg:"EX ARTEX curl exe/dll from bare IP"; flow:established,to_server; \
+   # TODO content/pcre
+   sid:9200001; rev:1;)

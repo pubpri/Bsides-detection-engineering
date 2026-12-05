@@ -1,0 +1,2 @@
+#!/usr/bin/env bash
+jq -r 'select(.event_type=="alert")|[.alert.signature_id,.alert.signature]|@tsv' /var/log/suricata/eve.json

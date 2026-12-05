@@ -1,0 +1,82 @@
+<Sysmon schemaversion="4.90">
+  <!-- BsidesLab - minimal Sysmon config scoped to the three scenarios.
+       Kept small so the Operational log stays readable in the workshop. -->
+  <HashAlgorithms>SHA256,MD5,IMPHASH</HashAlgorithms>
+  <EventFiltering>
+
+    <!-- EID 1: process creation. Keep the images the scenarios use. -->
+    <RuleGroup name="proc" groupRelation="or">
+      <ProcessCreate onmatch="include">
+        <Image condition="end with">powershell.exe</Image>
+        <Image condition="end with">mshta.exe</Image>
+        <Image condition="end with">rundll32.exe</Image>
+        <Image condition="end with">cmd.exe</Image>
+        <Image condition="end with">wscript.exe</Image>
+        <Image condition="end with">cscript.exe</Image>
+        <Image condition="end with">curl.exe</Image>
+        <Image condition="end with">w3wp.exe</Image>
+        <Image condition="end with">mysqld.exe</Image>
+        <Image condition="end with">svchost.exe</Image>
+        <ParentImage condition="end with">explorer.exe</ParentImage>
+        <ParentImage condition="end with">w3wp.exe</ParentImage>
+        <ParentImage condition="end with">mysqld.exe</ParentImage>
+      </ProcessCreate>
+    </RuleGroup>
+
+    <!-- EID 3: network. Only from the images that matter, to cut noise. -->
+    <RuleGroup name="net" groupRelation="or">
+      <NetworkConnect onmatch="include">
+        <Image condition="end with">powershell.exe</Image>
+        <Image condition="end with">curl.exe</Image>
+        <Image condition="end with">mshta.exe</Image>
+        <Image condition="end with">svchost.exe</Image>
+        <Image condition="contains">DeviceSync</Image>
+      </NetworkConnect>
+    </RuleGroup>
+
+    <!-- EID 7: image load. Catch unsigned modules loaded from user-writable dirs. -->
+    <RuleGroup name="imageload" groupRelation="or">
+      <ImageLoad onmatch="include">
+        <ImageLoaded condition="contains">\ProgramData\</ImageLoaded>
+        <ImageLoaded condition="contains">\AppData\</ImageLoaded>
+        <ImageLoaded condition="contains">\Temp\</ImageLoaded>
+      </ImageLoad>
+    </RuleGroup>
+
+    <!-- EID 11: file create in the paths the scenarios touch. -->
+    <RuleGroup name="file" groupRelation="or">
+      <FileCreate onmatch="include">
+        <TargetFilename condition="contains">\Temp\</TargetFilename>
+        <TargetFilename condition="contains">\Downloads\</TargetFilename>
+        <TargetFilename condition="contains">\Startup\</TargetFilename>
+        <TargetFilename condition="contains">\XLSTART\</TargetFilename>
+        <TargetFilename condition="contains">\inetpub\wwwroot\</TargetFilename>
+        <TargetFilename condition="contains">\ProgramData\Microsoft\DeviceSync\</TargetFilename>
+        <TargetFilename condition="end with">.hta</TargetFilename>
+        <TargetFilename condition="end with">.lnk</TargetFilename>
+        <TargetFilename condition="end with">.php</TargetFilename>
+      </FileCreate>
+    </RuleGroup>
+
+    <!-- EID 12/13: registry. RunMRU + Run-key persistence. -->
+    <RuleGroup name="reg" groupRelation="or">
+      <RegistryEvent onmatch="include">
+        <TargetObject condition="contains">\Explorer\RunMRU</TargetObject>
+        <TargetObject condition="contains">\CurrentVersion\Run\</TargetObject>
+        <TargetObject condition="end with">\CurrentVersion\Run</TargetObject>
+      </RegistryEvent>
+    </RuleGroup>
+
+    <!-- EID 22: DNS from the scenario images. -->
+    <RuleGroup name="dns" groupRelation="or">
+      <DnsQuery onmatch="include">
+        <Image condition="end with">powershell.exe</Image>
+        <Image condition="end with">mshta.exe</Image>
+        <Image condition="end with">curl.exe</Image>
+        <Image condition="end with">svchost.exe</Image>
+        <Image condition="contains">DeviceSync</Image>
+      </DnsQuery>
+    </RuleGroup>
+
+  </EventFiltering>
+</Sysmon>

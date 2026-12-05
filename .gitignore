@@ -1,0 +1,13 @@
+# local settings written by install-delab.sh (contains passwords)
+compose/.env
+# Windows VM disk + snapshot (tens of GB)
+compose/win-storage/
+compose/win-golden/
+# installers downloaded by ./delab fetch
+windows/oem/installers/*.msi
+windows/oem/installers/*.zip
+windows/shared/*
+!windows/shared/.keep
+pcaps/suricata-test.yaml
+__pycache__/
+*.pyc

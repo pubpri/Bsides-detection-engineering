@@ -1,0 +1,122 @@
+#!/usr/bin/env bash
+# =============================================================================
+# delab - driver for the BsidesLab Detection Engineering lab (standalone).
+# Separate Docker project "bsides-delab"; does not touch the bsideslab stack.
+# Settings (bind IP, ports, passwords) live in compose/.env.
+# =============================================================================
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+COMPOSE="$ROOT/compose/docker-compose.yml"
+ENVF="$ROOT/compose/.env"
+PROJECT="bsides-delab"
+OEM="$ROOT/windows/oem/installers"
+STORE="$ROOT/compose/win-storage"
+GOLD="$ROOT/compose/win-golden"
+
+# shellcheck disable=SC1090
+[ -f "$ENVF" ] && set -a && . "$ENVF" && set +a
+WITH_WINDOWS="${WITH_WINDOWS:-1}"
+
+dc(){
+  local prof=()
+  [ "$WITH_WINDOWS" = 1 ] && prof=(--profile windows)
+  docker compose -p "$PROJECT" -f "$COMPOSE" --env-file "$ENVF" "${prof[@]}" "$@"
+}
+[ -f "$ENVF" ] || touch "$ENVF"
+
+OSQ_URL="https://github.com/osquery/osquery/releases/download/5.23.1/osquery-5.23.1.msi"
+YARA_URL="https://github.com/VirusTotal/yara/releases/download/v4.5.5/yara-4.5.5-2368-win64.zip"
+SYSMON_URL="https://download.sysinternals.com/files/Sysmon.zip"
+
+host_ips(){ hostname -I 2>/dev/null | tr ' ' '\n' | grep -E '^[0-9]+\.' | grep -v '^172\.\(1[7-9]\|2[0-9]\|3[01]\)\.' ; }
+
+cmd="${1:-help}"; shift || true
+case "$cmd" in
+
+fetch)
+  mkdir -p "$OEM"
+  dl(){ [ -s "$2" ] && { echo "  have $(basename "$2")"; return; }; echo "  get  $(basename "$2")"; curl -fL --retry 3 -o "$2" "$1"; }
+  dl "$OSQ_URL"    "$OEM/osquery-5.23.1.msi"
+  dl "$YARA_URL"   "$OEM/yara-4.5.5-2368-win64.zip"
+  dl "$SYSMON_URL" "$OEM/Sysmon.zip"
+  ;;
+
+build)
+  dc build attacker sensor
+  if python3 -c 'import scapy' 2>/dev/null; then python3 "$ROOT/pcaps/make_pcaps.py"; else echo "  scapy not installed - using the pcaps shipped in the kit"; fi
+  ;;
+
+up)
+  if [ "$WITH_WINDOWS" = 1 ]; then
+    [ -s "$OEM/osquery-5.23.1.msi" ] || { echo "installers missing - run './delab fetch' first"; exit 1; }
+    [ -e /dev/kvm ] || { echo "/dev/kvm missing - Windows needs KVM (set WITH_WINDOWS=0 in compose/.env to run without it)"; exit 1; }
+  fi
+  mkdir -p "$STORE"
+  dc up -d
+  "$0" urls
+  ;;
+
+urls)
+  P_S="${SENSOR_PORT:-7681}"; P_V="${VIEWER_PORT:-8006}"; P_R="${RDP_PORT:-3389}"
+  echo; echo "Reach the lab from any machine on the network:"
+  for ip in $(host_ips); do
+    echo "  sensor terminal : http://$ip:$P_S   (login ${TTYD_CRED:-analyst:BSidesLab!2026})"
+    [ "$WITH_WINDOWS" = 1 ] && echo "  windows desktop : http://$ip:$P_V   |  RDP $ip:$P_R  (analyst / ${WIN_PASSWORD:-BSidesLab!2026})"
+  done
+  ;;
+
+live)   dc --profile live up -d sensor-live
+        echo "live sensor terminal on port 7682 inside the attacker namespace; run: docker exec -it delab-sensor-live run-suricata-live";;
+artex)  # fire the recorded ARTEX web phase at IIS on the Windows VM (live packets + IIS logs)
+        docker exec delab-attacker env TARGET=172.30.0.25 python3 /opt/replay/artex_replay.py ;;
+replay) docker exec delab-sensor run-replay "${1:-all}" ;;
+down)   dc --profile live down ;;
+stop)   dc stop ;;
+status) dc ps ;;
+logs)   dc logs --tail "${2:-50}" ${1:+"$1"} ;;
+
+golden)
+  [ "$WITH_WINDOWS" = 1 ] || { echo "Windows not enabled"; exit 1; }
+  echo "[golden] stopping Windows and snapshotting the staged disk"
+  dc stop win-victim
+  rm -rf "$GOLD"; mkdir -p "$GOLD"; cp -a "$STORE/." "$GOLD/"
+  dc start win-victim
+  echo "[golden] saved to $GOLD"
+  ;;
+
+reset)
+  [ -d "$GOLD" ] || { echo "no golden copy - run './delab golden' once after staging"; exit 1; }
+  echo "[reset] restoring Windows from the golden copy"
+  dc stop win-victim
+  rm -rf "$STORE"; mkdir -p "$STORE"; cp -a "$GOLD/." "$STORE/"
+  dc start win-victim
+  ;;
+
+selftest)
+  echo "=== TOOLS (run inside the sensor container) ==="
+  docker exec delab-sensor bash /kit/tools/selftest_tools.sh
+  echo
+  echo "=== WINDOWS ==="
+  echo "Inside the VM (desktop or RDP), in an admin PowerShell:"
+  echo "  powershell -ExecutionPolicy Bypass -File C:\\ProgramData\\bsideslab\\verify_vm.ps1"
+  ;;
+
+*)
+  cat <<EOF
+delab - BsidesLab Detection Engineering lab
+
+  ./delab fetch      download osquery/YARA/Sysmon for the Windows VM
+  ./delab build      build the sensor + attacker images (and pcaps if scapy is present)
+  ./delab up         start the lab, then print the URLs
+  ./delab urls       print the URLs again
+  ./delab status     container status
+  ./delab replay X   replay a pcap through Suricata (clickfix|sidecopy|artex|baseline|all)
+  ./delab artex      fire the live ARTEX web replay at IIS on the VM
+  ./delab live       start the optional live-capture sensor
+  ./delab golden     snapshot the staged Windows disk
+  ./delab reset      restore Windows from the snapshot (~1 min)
+  ./delab selftest   YARA + Suricata + osquery checks, plus the in-VM check command
+  ./delab down       stop and remove the lab
+EOF
+  ;;
+esac

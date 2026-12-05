@@ -1,0 +1,4 @@
+# LAB SAMPLE - captured IIS requests (inert text) for the ARTEX web phase
+GET /zzz-nonexistent-xyz123 - 404 "artex-i21861-canary"
+GET /.git/config - 200 "Mozilla/5.0 (spa-api-recon)"
+GET /api/v1/redirect url=https%3A%2F%2Fartex-21861.oast.me%2F 302 "norma/0.4"

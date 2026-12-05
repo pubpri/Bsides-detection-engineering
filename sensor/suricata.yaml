@@ -1,0 +1,69 @@
+%YAML 1.1
+---
+# BsidesLab sensor config - minimal, lab-scoped.
+vars:
+  address-groups:
+    HOME_NET: "[10.10.0.0/16,172.16.10.0/24,172.30.0.25/32]"   # pcap nets + live victim
+    EXTERNAL_NET: "!$HOME_NET"
+    HTTP_SERVERS: "[172.16.10.25,172.30.0.25]"
+    DNS_SERVERS: "$HOME_NET"
+  port-groups:
+    HTTP_PORTS: "[80,8080]"
+    SHELLCODE_PORTS: "!80"
+
+default-rule-path: /etc/suricata/rules
+rule-files:
+  - bsideslab.rules
+
+af-packet:
+  - interface: eth0
+    cluster-id: 99
+    cluster-type: cluster_flow
+    defrag: yes
+
+app-layer:
+  protocols:
+    tls:
+      enabled: yes
+      detection-ports:
+        dp: 443
+    http:
+      enabled: yes
+    dns:
+      enabled: yes
+
+outputs:
+  - fast:
+      enabled: yes
+      filename: fast.log
+  - eve-log:
+      enabled: yes
+      filetype: regular
+      filename: eve.json
+      types:
+        - alert:
+            metadata: yes
+        - http:
+            extended: yes
+        - dns
+        - tls:
+            extended: yes
+        - flow
+        - files:
+            force-magic: no
+
+# File extraction from HTTP so YARA can scan what crossed the wire.
+file-store:
+  version: 2
+  enabled: yes
+  dir: /var/log/suricata/files
+  force-filestore: no
+
+stats:
+  enabled: no
+
+logging:
+  default-log-level: notice
+  outputs:
+    - console:
+        enabled: yes

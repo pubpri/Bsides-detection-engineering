@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Optional: live capture (sensor must share the attacker container's netns).
+set -e
+mkdir -p /var/log/suricata
+echo "[live] Suricata sniffing eth0 - Ctrl-C to stop. Alerts: tail -f /var/log/suricata/fast.log"
+exec suricata -S /etc/suricata/rules/bsideslab.rules -c /etc/suricata/suricata.yaml -i eth0 -l /var/log/suricata
