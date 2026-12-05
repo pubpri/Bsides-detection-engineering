@@ -82,9 +82,9 @@ update-vm) # push the latest guide files + fixes into the running Windows VM (no
   cp "$ROOT/windows/oem/verify_vm.ps1" "$U/"
   cp "$ROOT"/yara/rules/*.yar "$U/yara/"
   cp -r "$ROOT/windows/oem/samples/goodware" "$U/samples/"
-  echo "Staged in windows/shared/update. In the Windows VM (PowerShell as Administrator) paste:"
+  echo "Staged in windows/shared/update (\\\\host.lan\\Data\\update in Windows). In the Windows VM (PowerShell as Administrator) paste:"
   echo
-  echo '  robocopy Z:\update C:\ProgramData\bsideslab /E /NFL /NDL /NJH; Remove-Item C:\ProgramData\bsideslab\guide\osquery\*.sql -EA SilentlyContinue; Copy-Item C:\ProgramData\bsideslab\osquery\bsideslab.conf "C:\Program Files\osquery\osquery.conf" -Force; Restart-Service osqueryd'
+  echo '  robocopy \\host.lan\Data\update C:\ProgramData\bsideslab /E /NFL /NDL /NJH; Remove-Item C:\ProgramData\bsideslab\guide\osquery\*.sql -EA SilentlyContinue; Copy-Item C:\ProgramData\bsideslab\osquery\bsideslab.conf "C:\Program Files\osquery\osquery.conf" -Force; Restart-Service osqueryd'
   echo
   ;;
 
