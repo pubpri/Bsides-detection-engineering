@@ -32,10 +32,11 @@ then ./delab golden. ./delab reset restores that snapshot in ~1 min.
     pcaps/             replay pcap generator (clickfix/sidecopy/artex/baseline)
     elastic/           validated KQL/EQL/ES|QL + validator (run against bsideslab)
     samples/           inert attack samples + goodware set
+    guide/             every rule/query used in the step-by-step guide (osquery, yara, suricata)
     tools/             selftest_tools.sh
 
 ## Validated
     ./delab selftest                       # YARA, Suricata, osquery (tools)
-    python3 elastic/delab_elastic.py       # KQL/EQL/ES|QL vs the bsideslab data
+    python3 elastic/validate_live.py       # run from the hunting lab folder: 20 Elastic queries vs the live bsideslab data
 
 Everything here is inert: synthetic logs, harmless stand-ins, no working malware.

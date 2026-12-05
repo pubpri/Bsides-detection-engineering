@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# try-rule <rules-file> <pcap|scenario>   - run one rules file against one pcap, print the alerts
+set -u
+RULES="${1:?usage: try-rule <rules-file> <clickfix|sidecopy|artex|baseline|file.pcap>}"
+PC="${2:?usage: try-rule <rules-file> <clickfix|sidecopy|artex|baseline|file.pcap>}"
+[ -f "$PC" ] || PC="/pcaps/$PC.pcap"
+OUT=$(mktemp -d)
+suricata -c /etc/suricata/suricata.yaml -S "$RULES" -r "$PC" -l "$OUT" -k none >"$OUT/run.log" 2>&1
+if grep -q '^E: ' "$OUT/run.log"; then
+  echo "RULE ERROR - Suricata rejected the rule:"; grep '^E: ' "$OUT/run.log" | head -4 | sed 's/^/  /'
+  rm -rf "$OUT"; exit 1
+fi
+N=$(grep -c '"event_type":"alert"' "$OUT/eve.json" 2>/dev/null || true)
+echo "alerts: ${N:-0}   ($(basename "$PC"))"
+jq -r 'select(.event_type=="alert") | "  [\(.alert.signature_id)] \(.alert.signature)   \(.src_ip) -> \(.dest_ip)"' "$OUT/eve.json" 2>/dev/null | sort | uniq -c
+rm -rf "$OUT"

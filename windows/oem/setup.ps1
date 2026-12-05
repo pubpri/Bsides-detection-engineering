@@ -58,7 +58,13 @@ if (Test-Path $osqDir) {
   Copy-Item "$LAB\osquery\bsideslab.conf" "$osqDir\osquery.conf" -Force -EA SilentlyContinue
   "--config_path=$osqDir\osquery.conf`n--allow_unsafe`n--disable_events=false" |
     Set-Content "$osqDir\osquery.flags" -EA SilentlyContinue
+  Restart-Service osqueryd -EA SilentlyContinue      # pick up the lab pack
 }
+
+# put yara64 and osqueryi on the PATH so the guide's commands stay short
+$mp = [Environment]::GetEnvironmentVariable('Path','Machine')
+foreach ($d in @($TOOLS, $osqDir)) { if ($mp -notlike "*$d*") { $mp = "$mp;$d" } }
+[Environment]::SetEnvironmentVariable('Path', $mp, 'Machine')
 
 # =============================================================================
 #  SCENARIO STAGING

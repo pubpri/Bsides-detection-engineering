@@ -1,0 +1,1 @@
+alert http any any -> any any (msg:"LAB ClickFix v1 - PowerShell user agent"; http.user_agent; content:"WindowsPowerShell"; sid:1000101; rev:1;)

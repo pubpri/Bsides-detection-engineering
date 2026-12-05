@@ -1,0 +1,1 @@
+alert http any any -> any any (msg:"LAB ARTEX v1 - artex user agent"; http.user_agent; content:"artex"; nocase; sid:1000301; rev:1;)

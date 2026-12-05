@@ -1,0 +1,2 @@
+alert http $HOME_NET any -> $EXTERNAL_NET any (msg:"LAB ClickFix - PowerShell downloads a script (.ps1)"; flow:established,to_server; http.user_agent; content:"WindowsPowerShell/"; http.uri; content:".ps1"; endswith; classtype:trojan-activity; sid:1000102; rev:1;)
+alert http $HOME_NET any -> $EXTERNAL_NET any (msg:"LAB ClickFix - PowerShell downloads a binary (.bin)"; flow:established,to_server; http.user_agent; content:"WindowsPowerShell/"; http.uri; content:".bin"; endswith; classtype:trojan-activity; sid:1000103; rev:1;)

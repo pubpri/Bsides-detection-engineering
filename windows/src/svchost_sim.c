@@ -3,47 +3,44 @@
  *
  * Harmless teaching stand-in. It does exactly three visible things so the
  * detection layers have something real to see:
- *   1. loads graphics-hook-filter64.dll from its own folder  -> Sysmon EID 7
- *   2. opens a TCP connection to the lab C2 sink             -> Sysmon EID 3 / socket
- *   3. sleeps, then exits.
- * It contains no payload, no persistence, no evasion. Built as svchost.exe and
- * dropped in C:\ProgramData\Microsoft\DeviceSync to model the masquerade.
+ *   1. loads graphics-hook-filter64.dll from its own folder   -> Sysmon EID 7
+ *   2. opens a proxy CONNECT session to the lab C2 sink and  -> Sysmon EID 3 /
+ *      keeps it open for 5 minutes, then reconnects             open socket
+ *   3. nothing else: no payload, no persistence, no evasion.
+ * Built as svchost.exe and dropped in C:\ProgramData\Microsoft\DeviceSync.
  */
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <windows.h>
-#include <stdio.h>
-
-#pragma comment(lib, "ws2_32.lib")
+#include <string.h>
 
 #define C2_HOST "nginxmysql.com"   /* resolves to the lab sink */
 #define C2_PORT "8080"
 
-int main(void) {
-    /* 1. side-load the DLL from the current directory (image-load event) */
-    HMODULE h = LoadLibraryA("graphics-hook-filter64.dll");
-    (void)h;
-
-    /* 2. one inert CONNECT to the sink so a C2 socket exists */
-    WSADATA w;
-    if (WSAStartup(MAKEWORD(2, 2), &w) == 0) {
-        struct addrinfo hints = {0}, *res = NULL;
-        hints.ai_family = AF_INET;
-        hints.ai_socktype = SOCK_STREAM;
-        if (getaddrinfo(C2_HOST, C2_PORT, &hints, &res) == 0 && res) {
-            SOCKET s = socket(res->ai_family, res->ai_socktype, res->ai_protocol);
-            if (s != INVALID_SOCKET) {
-                connect(s, res->ai_addr, (int)res->ai_addrlen);
-                const char *beacon = "BSidesLab inert beacon\n";
-                send(s, beacon, (int)strlen(beacon), 0);
-                closesocket(s);
-            }
-            freeaddrinfo(res);
-        }
-        WSACleanup();
+static void beacon_once(void) {
+    struct addrinfo hints, *res = NULL;
+    ZeroMemory(&hints, sizeof(hints));
+    hints.ai_family = AF_INET;
+    hints.ai_socktype = SOCK_STREAM;
+    if (getaddrinfo(C2_HOST, C2_PORT, &hints, &res) != 0 || !res) { Sleep(60000); return; }
+    SOCKET s = socket(res->ai_family, res->ai_socktype, res->ai_protocol);
+    if (s != INVALID_SOCKET && connect(s, res->ai_addr, (int)res->ai_addrlen) == 0) {
+        const char *req = "CONNECT nginxmysql.com:443 HTTP/1.1\r\n"
+                          "Host: nginxmysql.com:443\r\n\r\n";
+        char buf[256];
+        send(s, req, (int)strlen(req), 0);
+        recv(s, buf, sizeof(buf), 0);
+        Sleep(5 * 60 * 1000);          /* hold the session open */
+    } else {
+        Sleep(60000);
     }
+    if (s != INVALID_SOCKET) closesocket(s);
+    freeaddrinfo(res);
+}
 
-    /* 3. stay resident briefly so osquery/YARA can observe the process */
-    Sleep(1000 * 60 * 30);
-    return 0;
+int main(void) {
+    LoadLibraryA("graphics-hook-filter64.dll");   /* side-load (image-load event) */
+    WSADATA w;
+    if (WSAStartup(MAKEWORD(2, 2), &w) != 0) return 0;
+    for (;;) beacon_once();
 }

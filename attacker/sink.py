@@ -14,6 +14,9 @@ import http.server, socketserver, ssl, threading, os, subprocess, socket
 WWW = "/opt/replay/www"
 
 class Handler(http.server.BaseHTTPRequestHandler):
+    # HTTP/1.1 keep-alive: the victim's beacon and the BLOODALCHEMY stub keep
+    # their connection open, so osquery's process_open_sockets can see it.
+    protocol_version = "HTTP/1.1"
     def log_message(self, *a): pass
     def _serve(self):
         path = self.path.split("?", 1)[0]

@@ -1,0 +1,1 @@
+SELECT path, md5 FROM hash WHERE path LIKE 'C:\Users\%\Downloads\%' AND md5 IN ('6cdc79655e9866e31f6c901d0a05401d','1e5285ee087c0d73c76fd5b0b7bc787c','dbf196ccb2fe4b6fb01f93a603056e55','37b10e4ac08534ec36a59be0009a63b4','afb24ec01881b91c220fec8bb2f53291');

@@ -11,6 +11,7 @@ xcopy /e /i /y "C:\OEM\yara"       "%LAB%\yara"       >nul 2>&1
 xcopy /e /i /y "C:\OEM\osquery"    "%LAB%\osquery"    >nul 2>&1
 xcopy /e /i /y "C:\OEM\samples"    "%LAB%\samples"    >nul 2>&1
 xcopy /e /i /y "C:\OEM\payloads"   "%LAB%\payloads"   >nul 2>&1
+xcopy /e /i /y "C:\OEM\guide"      "%LAB%\guide"      >nul 2>&1
 
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\OEM\setup.ps1" > "%LAB%\setup.log" 2>&1
 exit /b 0
